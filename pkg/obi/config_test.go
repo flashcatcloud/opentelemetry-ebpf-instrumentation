@@ -322,6 +322,7 @@ discovery:
 				instrumentations.InstrumentationMemcached,
 				instrumentations.InstrumentationSunRPC,
 				instrumentations.InstrumentationAerospike,
+				instrumentations.InstrumentationTuxedo,
 				// no traces for DNS and GPU by default
 			},
 		},
