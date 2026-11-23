@@ -38,6 +38,7 @@ func TestCloudResourceMetadata_GCP(t *testing.T) {
 			`OTEL_EBPF_PROMETHEUS_PORT=8999`,
 			"OTEL_EBPF_OPEN_PORT=8080",
 			"GCE_METADATA_HOST=mock-imds",
+			"AWS_EC2_METADATA_DISABLED=true",
 		},
 		Logs: createLogOutput(t, "cloud-meta-gcp"),
 	}
