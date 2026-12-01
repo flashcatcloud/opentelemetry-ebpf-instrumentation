@@ -15,6 +15,7 @@ import (
 	"github.com/grafana/go-offsets-tracker/pkg/offsets"
 	"github.com/hashicorp/go-version"
 
+	"go.opentelemetry.io/obi/internal/dwarfutil"
 	"go.opentelemetry.io/obi/internal/goabi"
 )
 
@@ -132,6 +133,7 @@ const (
 	CcTLSPos
 	CcTLSVendoredPos
 	ScConnPos
+	ScConnInternalPos
 	CRwcPos
 	CTlsPos
 	TextReaderRPos
@@ -220,6 +222,7 @@ const (
 	// route harvesting offsets
 	MuxTemplatePos
 	GinFullpathPos
+	RestfulRoutePathPos
 	// Go runtime metrics
 	RuntimeMemstatsNumGCPos
 	RuntimeGCControllerMemoryLimitPos
@@ -478,10 +481,11 @@ var structMembers = map[string]structInfo{
 			"Fields": MetaHeadersFrameFieldsPtrPos,
 		},
 	},
+	// own constant: the table also answers for the absent vendored serverConn under Go 1.27, with another offset
 	"net/http/internal/http2.serverConn": {
 		lib: "go",
 		fields: map[string]GoOffset{
-			"conn": ScConnPos,
+			"conn": ScConnInternalPos,
 		},
 	},
 	"net.TCPConn": {
@@ -761,6 +765,12 @@ var structMembers = map[string]structInfo{
 		lib: "github.com/gin-gonic/gin",
 		fields: map[string]GoOffset{
 			"fullPath": GinFullpathPos,
+		},
+	},
+	"github.com/emicklei/go-restful/v3.Route": {
+		lib: "github.com/emicklei/go-restful/v3",
+		fields: map[string]GoOffset{
+			"Path": RestfulRoutePathPos,
 		},
 	},
 	"runtime.mstats": {
@@ -1232,35 +1242,14 @@ func resolveNestedStructOffsets(
 	if err != nil {
 		return
 	}
-	parent, ok := typeInfo.(*dwarf.StructType)
-	if !ok {
-		return
-	}
 	for _, field := range fields {
-		parentField := dwarfStructFieldByName(parent, field.parentField)
-		if parentField == nil {
+		offset, _, err := dwarfutil.FieldPath(typeInfo, field.parentField, field.childField)
+		if err != nil {
 			continue
 		}
-		child, ok := parentField.Type.(*dwarf.StructType)
-		if !ok {
-			continue
-		}
-		childField := dwarfStructFieldByName(child, field.childField)
-		if childField == nil {
-			continue
-		}
-		offsets[field.offset] = uint64(parentField.ByteOffset + childField.ByteOffset)
+		offsets[field.offset] = uint64(offset)
 		delete(expectedReturns, field.offset)
 	}
-}
-
-func dwarfStructFieldByName(structType *dwarf.StructType, name string) *dwarf.StructField {
-	for _, field := range structType.Field {
-		if field.Name == name {
-			return field
-		}
-	}
-	return nil
 }
 
 type dwarfReader interface {

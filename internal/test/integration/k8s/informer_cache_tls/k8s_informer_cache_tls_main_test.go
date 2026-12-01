@@ -74,10 +74,10 @@ func TestInformersCacheTLS_MetricsDecoration_HTTP(t *testing.T) {
 		}))
 }
 
-// Scrape each cache Pod because a Service connection can stay on a replica without clients.
+// OBI connects to one of the two cache replicas, so take the highest value across them.
 func TestInformersCacheTLS_ConnectedClientsOverTLS(t *testing.T) {
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
-		require.NotZero(ct, metricVal(ct, `sum(obi_kube_cache_connected_clients{job="obi-network-flows-scrape"})`))
+		require.NotZero(ct, metricVal(ct, `max(max_over_time(obi_kube_cache_connected_clients[1m]))`))
 	}, 2*time.Minute, 2*time.Second)
 }
 

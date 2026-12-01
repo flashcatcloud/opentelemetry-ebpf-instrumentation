@@ -1404,6 +1404,7 @@ static __always_inline bool handle_existing_tp_pid(struct sk_msg_md *msg,
                                                    u64 id,
                                                    const pid_connection_info_t *p_conn,
                                                    const egress_key_t *e_key,
+                                                   const egress_key_t *buf_key,
                                                    tp_info_pid_t *tp_pid) {
     if (inject_flags & k_inject_tcp_options) {
         schedule_write_tcp_option(msg, tp_pid);
@@ -1417,7 +1418,7 @@ static __always_inline bool handle_existing_tp_pid(struct sk_msg_md *msg,
 
     bpf_msg_pull_data(msg, 0, msg->size, 0);
 
-    if (!fill_msg_buffers(msg, p_conn, e_key)) {
+    if (!fill_msg_buffers(msg, p_conn, buf_key)) {
         clear_tp_info_pid(e_key);
         return false;
     }
@@ -1457,6 +1458,7 @@ int obi_packet_extender(struct sk_msg_md *msg) {
     const u64 id = bpf_get_current_pid_tgid();
     const connection_info_t conn = get_connection_info(msg);
     const egress_key_t e_key = make_egress_key(&conn);
+    const egress_key_t buf_key = msg_buffer_key(&conn);
 
     t_ctx->p_conn.conn = conn;
     sort_connection_info(&t_ctx->p_conn.conn);
@@ -1476,7 +1478,7 @@ int obi_packet_extender(struct sk_msg_md *msg) {
     // skip H2 here — it uses HPACK for per-stream traceparents
     tp_info_pid_t *tp_pid = get_tp_info_pid(&e_key, t_ctx->p_conn.pid);
     if (tp_pid && !is_h2_socket(msg) &&
-        handle_existing_tp_pid(msg, id, &t_ctx->p_conn, &e_key, tp_pid)) {
+        handle_existing_tp_pid(msg, id, &t_ctx->p_conn, &e_key, &buf_key, tp_pid)) {
         return SK_PASS;
     }
 
@@ -1485,7 +1487,7 @@ int obi_packet_extender(struct sk_msg_md *msg) {
         return SK_PASS;
     }
     bpf_msg_pull_data(msg, 0, msg->size, 0);
-    t_ctx->msg_buffers_ready = fill_msg_buffers(msg, &t_ctx->p_conn, &e_key);
+    t_ctx->msg_buffers_ready = fill_msg_buffers(msg, &t_ctx->p_conn, &buf_key);
     if (!sk_msg_tracing_helpers) {
         // End the copy's verifier state before walking protocol headers.
         bpf_tail_call_static(msg, &extender_jump_table, k_tail_process_msg);
@@ -1516,8 +1518,8 @@ static __always_inline int process_skmsg(struct sk_msg_md *msg) {
 
     const connection_info_t conn = get_connection_info(msg);
     const u64 id = bpf_get_current_pid_tgid();
-    bpf_dbg_printk("MSG=%llx:%d ->", conn.s_ip[3], conn.s_port);
-    bpf_dbg_printk("MSG TO=%llx:%d", conn.d_ip[3], conn.d_port);
+    bpf_dbg_printk("MSG s_ip=%llx, s_port=%d", conn.s_ip[3], conn.s_port);
+    bpf_dbg_printk("MSG d_ip=%llx, d_port=%d", conn.d_ip[3], conn.d_port);
     bpf_dbg_printk("MSG SIZE=%u", msg->size);
 
     const bool is_http = protocol_detector(msg, id, &conn);
