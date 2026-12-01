@@ -23,8 +23,10 @@ func queryTextSpans() []request.Span {
 		{Type: request.EventTypeSQLClient, SubType: int(request.DBMSSQL), Method: "SELECT", Statement: "SELECT [a] FROM t WHERE id = @p1"},
 		{Type: request.EventTypeHTTPClient, SubType: request.HTTPSubtypeSQLPP, Method: "SELECT", Statement: `SELECT * FROM b WHERE type = "airline"`},
 		{Type: request.EventTypeRedisClient, Method: "SET", Path: "SET key 1", DBQueryTextSanitized: "SET key ?"},
-		{Type: request.EventTypeHTTPClient, SubType: request.HTTPSubtypeElasticsearch, Method: "POST",
-			Elasticsearch: &request.Elasticsearch{DBQueryText: `{"query":{"term":{"user":"alice"}}}`}},
+		{
+			Type: request.EventTypeHTTPClient, SubType: request.HTTPSubtypeElasticsearch, Method: "POST",
+			Elasticsearch: &request.Elasticsearch{DBQueryText: `{"query":{"term":{"user":"alice"}}}`},
+		},
 	}
 }
 
