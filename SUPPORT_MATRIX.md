@@ -86,7 +86,7 @@ through language-specific library instrumentation documented later in this file.
 | PostgreSQL | All | All | Yes | No | Prepared statements created before OBI started may miss query text; connections opened before OBI started miss `db.namespace` |
 | MSSQL | All | All | Yes | No | Prepared statements created before OBI started may miss query text. Node.js/TDS requests that yield no parseable operation or table may produce no database span even when TLS probes attach and OBI recognizes MSSQL |
 | Redis | All | All | Yes | No | Existing connections may miss database number and `db.namespace`; tracing can materially increase Redis CPU usage at high request rates, so benchmark before production rollout |
-| MongoDB | `5.0+` | `insert`, `update`, `find`, `delete`, `findAndModify`, `aggregate`, `count`, `distinct`, `mapReduce` | Yes | No | No support for compressed payloads |
+| MongoDB | `5.0+` | `insert`, `update`, `find`, `delete`, `findAndModify`, `aggregate`, `count`, `distinct`, `mapReduce` | Yes | No | No support for compressed payloads; failures of authentication and user-management commands (`saslStart`, `saslContinue`, `authenticate`, `getnonce`, `createUser`, `updateUser`, `copydb*`) keep only the error code and code name, as the driver command monitoring specification requires |
 | Couchbase | All | All | Yes | No | Bucket or collection may be unknown if negotiation happened before OBI started |
 | Memcached | All | ASCII text subset excluding `quit` and meta commands | Yes | No | Only the first key is recorded for multi-key retrieval; payload bytes are not captured |
 | Aerospike | All | `GET`, `EXISTS`, `PUT`, `TOUCH`, `OPERATE`, `DELETE`, `SCAN`, `QUERY`, `BATCH`, `UDF` | No | No | Compressed (type-4) payloads are not parsed; only operation metadata (namespace, set, key) is captured, not record/bin values; scan/query duration is measured to the first response frame; `db.query.text` requires the client's `sendKey` policy and explicit attribute selection |
@@ -226,7 +226,7 @@ OBI currently documents the following statistical instrumentation support:
 | TCP Failed Connections | Node-wide statistical metric collection | Counts TCP failed connections between two endpoints | `src.port` is `0` when the attempt fails before sending its SYN, for example when no ephemeral port is free; see [devdocs/metrics.md](devdocs/metrics.md) |
 | TCP Successful Connections | Node-wide statistical metric collection | Counts completed TCP handshakes between two endpoints | Reports separate client and server observations identified by `network.tcp.handshake.role` |
 | TCP Retransmits | Node-wide statistical metric collection | Counts data-segment and client-SYN retransmits | Server-side SYN-ACK retransmits are a separate event and not counted |
-| TCP IO | Node-wide statistical metric collection | Count bytes transferred at the socket layer. When enabled, the eBPF probes fire on every `tcp_sendmsg` and `tcp_cleanup_rbuf` call, so consider enabling it standalone with `stats_tcp_io` if overhead is a concern. | On kernels older than ~6.5, traffic sent via `sendfile()` is not captured because it went through `tcp_sendpage` rather than `tcp_sendmsg`; on kernels 6.5+ the splice path was unified and `sendfile()` traffic is captured. The internal accumulation map size can be increased via the `ebpf.*` configuration knobs on nodes with many concurrent connections. |
+| TCP IO | Node-wide statistical metric collection | Count bytes transferred at the socket layer. When enabled, the eBPF probes fire on every `tcp_sendmsg_locked` (and `do_tcp_sendpages` before kernel 6.5) and `tcp_cleanup_rbuf` call, so consider enabling it standalone with `stats_tcp_io` if overhead is a concern. | The internal accumulation map size can be increased via the `ebpf.*` configuration knobs on nodes with many concurrent connections. |
 | TCP Resets | Node-wide statistical metric collection | Counts RST segments sent or received after the handshake; selectable only from Config v2 (`tcp_resets`) | Resets a listener sends in reply to an unexpected ACK and resets for ports with no listener are not counted; the inferred cause follows the kernel code path, so `tcp_abort()` (`ss -K`) is reported as `timeout`; see [devdocs/metrics.md](devdocs/metrics.md) |
 
 ## Runtime Metrics
@@ -256,6 +256,7 @@ OBI currently documents the following asynchronous or runtime-specific context p
 | Java thread pool | Java | JDK `8+` | Parent lookup walks up to 3 thread-nesting levels | Stable |
 | Java virtual threads | Java | JDK `21+` | Log enrichment is skipped for requests handled on virtual threads | Stable |
 | Python asyncio | Python | GIL-enabled, 64-bit CPython `3.9` through `3.14` | Free-threaded builds are unsupported; `asyncio.start_server()` is not correlated under uvloop; mutated contexts and cancelled `to_thread` tasks may lose correlation | Stable |
+| Tokio tasks | Rust | rustc `1.97.x`–`1.100.x`; Tokio `1.51`–`1.54` | Off by default; enable with `capture.runtimes.rust.enabled` (Config v2). Requires retained task symbols. See [Rust runtime](devdocs/rust.md) | Experimental |
 
 ## Payload Capture
 

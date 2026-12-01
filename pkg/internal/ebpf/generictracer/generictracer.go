@@ -66,10 +66,13 @@ type Tracer struct {
 	// the valid_pids words as last written to the BPF map
 	validPids        ebpfcommon.PIDBitmap
 	pidSamplers      ebpfcommon.PIDSamplers
+	jobTracePIDs     ebpfcommon.JobTracePIDs
 	seenNetns        *expirable.LRU[uint64, struct{}]
 	eventCtx         *ebpfcommon.EBPFEventContext
 	jvmUSDTManager   ebpfcommon.USDTSpecManager
 	pythonRuntime    *pythonRuntimeController
+	rustRuntime      *rustController
+	rustOffHint      sync.Once
 	pythonExceptions *pythonExceptionController
 
 	listeningPortsFallback bool
@@ -102,6 +105,7 @@ func New(pidFilter ebpfcommon.ServiceFilter, cfg *obi.Config, metrics imetrics.R
 		seenNetns:          expirable.NewLRU[uint64, struct{}](seenNetnsCacheLen, nil, seenNetnsTTL),
 	}
 	tracer.pythonRuntime = newPythonRuntimeController(tracer)
+	tracer.rustRuntime = newRustController(tracer)
 	tracer.pythonExceptions = newPythonExceptionController(tracer)
 	return tracer
 }
@@ -138,6 +142,13 @@ func (p *Tracer) AllowPID(pid app.PID, ns uint32, fi *exec.FileInfo) {
 		serviceSource = source
 	}
 	p.pidsFilter.AllowPID(pid, ns, serviceSource, ebpfcommon.PIDTypeKProbes)
+	if p.rustRuntime != nil {
+		p.rustRuntime.allow(pid, fi)
+	} else if fi.SDKLanguage() == svc.InstrumentableRust {
+		p.rustOffHint.Do(func() {
+			p.log.Info("Rust Tokio task tracking is off; enable it with capture.runtimes.rust.enabled (Config v2)", "pid", pid)
+		})
+	}
 	if p.pythonRuntime != nil {
 		p.pythonRuntime.allow(pid, ns, fi, serviceSource)
 	}
@@ -149,6 +160,7 @@ func (p *Tracer) AllowPID(pid app.PID, ns uint32, fi *exec.FileInfo) {
 		return
 	}
 	p.writePIDSampler(pid, ns, serviceSource)
+	p.writeJobTracePID(pid, ns, serviceSource)
 	if err := p.rebuildValidPids(); err != nil {
 		p.log.Error("rebuilding the BPF PID filter", "error", err)
 		return
@@ -176,6 +188,16 @@ func (p *Tracer) UpdatePIDSampler(pid app.PID, ns uint32, fi *exec.FileInfo) {
 	}
 }
 
+func (p *Tracer) writeJobTracePID(pid app.PID, ns uint32, fi *exec.FileInfo) {
+	if p.bpfObjects.JobTracePids == nil {
+		return
+	}
+
+	if err := p.jobTracePIDs.Write(p.bpfObjects.JobTracePids, pid, ns, fi.ServiceAttrs().JobTraces); err != nil {
+		p.log.Error("marking the process for job traces in eBPF", "pid", pid, "error", err)
+	}
+}
+
 func ensureJVMRuntimeMetricGeneration(fi *exec.FileInfo) uint64 {
 	if fi.ServiceAttrs().SDKLanguage != svc.InstrumentableJava {
 		return 0
@@ -187,6 +209,9 @@ func ensureJVMRuntimeMetricGeneration(fi *exec.FileInfo) uint64 {
 }
 
 func (p *Tracer) BlockPID(pid app.PID, ns uint32) {
+	if p.rustRuntime != nil {
+		p.rustRuntime.block(pid, nil)
+	}
 	p.jvmGenerations.Delete(pid)
 	p.pythonExceptions.block(pid)
 	p.pidsFilter.BlockPID(pid, ns)
@@ -200,6 +225,12 @@ func (p *Tracer) BlockPID(pid app.PID, ns uint32) {
 	if p.bpfObjects.PidSamplers != nil {
 		if err := p.pidSamplers.Delete(p.bpfObjects.PidSamplers, pid); err != nil {
 			p.log.Error("removing the process sampler from eBPF", "pid", pid, "error", err)
+		}
+	}
+
+	if p.bpfObjects.JobTracePids != nil {
+		if err := p.jobTracePIDs.Delete(p.bpfObjects.JobTracePids, pid); err != nil {
+			p.log.Error("removing the process from job traces in eBPF", "pid", pid, "error", err)
 		}
 	}
 
@@ -234,6 +265,9 @@ func (p *Tracer) LoadSpecs() ([]*ebpfcommon.SpecBundle, error) {
 	if !p.exceptionsEnabled() {
 		ebpfcommon.ShrinkPythonExceptionMaps(spec)
 	}
+	if !p.cfg.Rust.Enabled {
+		ebpfcommon.ShrinkRustMaps(spec)
+	}
 	if !ebpfcommon.SupportsJavaHTTP1ReservationCleanup() {
 		ebpfcommon.DisableJavaHTTP1Atomics(spec)
 	}
@@ -245,7 +279,7 @@ func (p *Tracer) constants(eventsRingBufSize uint32) map[string]any {
 	m := make(map[string]any, 2)
 
 	m["wakeup_data_bytes"] = ebpfcommon.WakeupDataBytes(p.cfg.EBPF.WakeupLen, unsafe.Sizeof(ebpfcommon.BPFHTTPInfo{}), eventsRingBufSize)
-	m["ringbuf_metrics_enabled"] = p.metrics != nil && !imetrics.IsBuiltinNoopReporter(p.metrics)
+	m["ringbuf_metrics_enabled"] = p.metrics != nil && !imetrics.IsBuiltinNoopReporter(p.metrics) && p.metrics.BpfInternalMetricsScrapeInterval() > 0
 
 	// The eBPF side does some basic filtering of events that do not belong to
 	// processes which we monitor. We filter more accurately in the userspace, but
@@ -302,6 +336,7 @@ func (p *Tracer) constants(eventsRingBufSize uint32) map[string]any {
 		m["jvm_sampling_interval_ns"] = uint64(p.cfg.JVMRuntimeMetrics.SamplingInterval.Nanoseconds())
 	}
 	m["g_exceptions_enabled"] = p.exceptionsEnabled()
+	m["g_job_traces_enabled"] = p.cfg.JobTracesEnabled()
 	m["nodejs_runtime_metrics_enabled"] = uint64(0)
 	if p.cfg.AppRuntimeMetricsEnabled() {
 		m["nodejs_runtime_metrics_enabled"] = uint64(1)
@@ -322,6 +357,9 @@ func (p *Tracer) AddCloser(c ...io.Closer) {
 
 // Close waits for an in-flight PID update and rejects the later ones before closing what they write
 func (p *Tracer) Close() error {
+	if p.rustRuntime != nil {
+		_ = p.rustRuntime.Close()
+	}
 	p.pidsMu.Lock()
 	p.pidsClosed = true
 	p.pidsMu.Unlock()

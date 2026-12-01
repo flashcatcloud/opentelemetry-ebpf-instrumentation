@@ -21,6 +21,8 @@
   ],
   "prConcurrentLimit": 10,
   "prHourlyLimit": 3,
+  // the post-process workflow commits on top of Renovate branches as this bot; ignoring it lets Renovate keep rebasing them
+  "gitIgnoredAuthors": ["358818252+otelbot-ebpf-instrumentation[bot]@users.noreply.github.com"],
   "pip-compile": {
     "managerFilePatterns": [
       "/^internal\\/test\\/integration\\/components\\/.*\\/requirements(-[^/]+)?\\.txt$/",
@@ -385,6 +387,15 @@
       "groupName": "Python",
       "matchManagers": ["pip-compile"],
       "matchUpdateTypes": ["minor", "major"],
+      "schedule": ["before 6am on Thursday"]
+    },
+    {
+      "groupName": "Ruby",
+      "matchManagers": ["bundler"],
+      // also propose in-range lockfile bumps, e.g. rails 8.1.3.1 -> 8.1.4.1 under "~> 8.0"
+      "rangeStrategy": "update-lockfile",
+      // keep majors in the same PR, so a gem major lands with the framework release that supports it
+      "separateMajorMinor": false,
       "schedule": ["before 6am on Thursday"]
     },
     {

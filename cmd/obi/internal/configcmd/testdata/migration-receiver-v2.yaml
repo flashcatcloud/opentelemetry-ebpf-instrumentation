@@ -285,6 +285,7 @@ runtimes:
     go:
         enabled: true
         channel_links: true
+        infer_service_namespace: false
     nodejs:
         enabled: true
     java:
@@ -293,6 +294,8 @@ runtimes:
             enabled: false
             bytecode_instrumentation: false
         attach_timeout: 10s
+    rust:
+        enabled: false
 network:
     capture:
         enabled: false
@@ -375,6 +378,8 @@ network:
 metrics:
     features:
         - application
+    target_info:
+        enabled: true
 limits:
     network_packets: 5000
     metric_span_names: 100

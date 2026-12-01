@@ -285,6 +285,7 @@ func validateUnsupportedV2Fields(src *schema.Extension) error {
 		{path: "capture.runtimes.go.filter", filters: src.Capture.Runtimes.Go.Filter},
 		{path: "capture.runtimes.nodejs.filter", filters: src.Capture.Runtimes.NodeJS.Filter},
 		{path: "capture.runtimes.java.filter", filters: src.Capture.Runtimes.Java.Filter},
+		{path: "capture.runtimes.rust.filter", filters: src.Capture.Runtimes.Rust.Filter},
 	}
 	for _, runtimeFilter := range runtimeFilters {
 		if len(runtimeFilter.filters) != 0 {
@@ -360,6 +361,13 @@ func applyV2Capture(cfg *obi.Config, src *schema.Extension, policy schema.Captur
 	applyV2NetworkStats(cfg, src.Capture.Network.Stats, complete || completeNetworkStats(src.Capture.Network.Stats))
 	applyV2Runtimes(cfg, src.Capture.Runtimes, complete || completeRuntimes(src.Capture.Runtimes))
 	applyV2CaptureTelemetry(cfg, src.Capture.Telemetry, complete || completeCaptureTelemetry(src.Capture.Telemetry))
+	applyV2TargetInfo(cfg, src.Capture.Metrics.TargetInfo)
+}
+
+func applyV2TargetInfo(cfg *obi.Config, targetInfo schema.CaptureTargetInfo) {
+	if targetInfo.Enabled != nil {
+		cfg.Metrics.DisableTargetInfo = !*targetInfo.Enabled
+	}
 }
 
 func applyV2Policy(cfg *obi.Config, policy schema.CapturePolicy, complete bool) {
@@ -883,6 +891,7 @@ func selectorFromRule(
 		}
 		selector := regexSelectorFromRule(rule)
 		selector.Exceptions = rule.Refine.Exceptions
+		selector.JobTraces = jobTracesFromRule(rule.Refine)
 		selector.ExportModes, selector.Routes = v2RuleRefinement(
 			rule.Refine,
 			completeExports,
@@ -893,12 +902,18 @@ func selectorFromRule(
 
 	selector := globSelectorFromRule(rule)
 	selector.Exceptions = rule.Refine.Exceptions
+	selector.JobTraces = jobTracesFromRule(rule.Refine)
 	selector.ExportModes, selector.Routes = v2RuleRefinement(
 		rule.Refine,
 		completeExports,
 		completeRoutes,
 	)
 	return &selector, nil, true
+}
+
+func jobTracesFromRule(refine schema.RuleRefinement) *services.JobTracesConfig {
+	enabled := refine.GroupJobSpans == nil || *refine.GroupJobSpans
+	return &services.JobTracesConfig{Enabled: enabled}
 }
 
 func ruleMatchOnlyExportsOTLP(match schema.RuleMatch) bool {
@@ -1294,7 +1309,7 @@ func applyV2Instrumentation(cfg *obi.Config, instrumentation schema.Instrumentat
 func applyFullV2Instrumentation(cfg *obi.Config, instrumentation schema.Instrumentation) {
 	applyFullV2HTTPInstrumentation(cfg, instrumentation.HTTP)
 
-	cfg.Attributes.SanitizeDBQueryText = instrumentation.DB.SanitizeQueryText
+	cfg.EBPF.SanitizeDBQueryText = instrumentation.DB.SanitizeQueryText
 	cfg.Attributes.SanitizeSQLQueryText = instrumentation.SQL.SanitizeQueryText
 
 	cfg.EBPF.HeuristicSQLDetect = instrumentation.SQL.HeuristicDetect
@@ -1327,7 +1342,7 @@ func applyPartialV2Instrumentation(cfg *obi.Config, instrumentation schema.Instr
 	}
 
 	if instrumentation.DB.SanitizeQueryText {
-		cfg.Attributes.SanitizeDBQueryText = true
+		cfg.EBPF.SanitizeDBQueryText = true
 	}
 
 	if !zeroValue(instrumentation.SQL) {
@@ -1976,6 +1991,10 @@ func applyV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes, complete 
 		return
 	}
 
+	if infer := runtimes.Go.InferServiceNamespace; infer != nil {
+		cfg.Discovery.InferGoServiceNamespace = *infer
+	}
+
 	if enabled := runtimes.Go.ChannelLinks; enabled != nil {
 		cfg.EBPF.DisableGoChannelLinks = !*enabled
 	}
@@ -1995,6 +2014,7 @@ func applyFullV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
 	cfg.Java.Debug = runtimes.Java.Debug.Enabled
 	cfg.Java.DebugInstrumentation = runtimes.Java.Debug.BytecodeInstrumentation
 	cfg.Java.Timeout = runtimes.Java.AttachTimeout.TimeDuration()
+	cfg.Rust.Enabled = runtimes.Rust.Enabled
 }
 
 func applyPartialV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
@@ -2015,6 +2035,9 @@ func applyPartialV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
 	}
 	if !zeroValue(runtimes.Java.AttachTimeout) {
 		cfg.Java.Timeout = runtimes.Java.AttachTimeout.TimeDuration()
+	}
+	if runtimes.Rust.Enabled {
+		cfg.Rust.Enabled = true
 	}
 }
 
@@ -2584,6 +2607,7 @@ func completeRuntimes(runtimes schema.CaptureRuntimes) bool {
 		(runtimes.Go.Enabled ||
 			runtimes.NodeJS.Enabled ||
 			runtimes.Java.Enabled ||
+			runtimes.Rust.Enabled ||
 			!zeroValue(runtimes.Java.Debug))
 }
 
