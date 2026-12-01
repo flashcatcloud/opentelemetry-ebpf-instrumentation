@@ -23,6 +23,8 @@ func queryTextSpans() []request.Span {
 		{Type: request.EventTypeSQLClient, SubType: int(request.DBMSSQL), Method: "SELECT", Statement: "SELECT [a] FROM t WHERE id = @p1"},
 		{Type: request.EventTypeHTTPClient, SubType: request.HTTPSubtypeSQLPP, Method: "SELECT", Statement: `SELECT * FROM b WHERE type = "airline"`},
 		{Type: request.EventTypeRedisClient, Method: "SET", Path: "SET key 1", DBQueryTextSanitized: "SET key ?"},
+		{Type: request.EventTypeHTTPClient, SubType: request.HTTPSubtypeElasticsearch, Method: "POST",
+			Elasticsearch: &request.Elasticsearch{DBQueryText: `{"query":{"term":{"user":"alice"}}}`}},
 	}
 }
 
@@ -53,7 +55,11 @@ func TestDBQueryTextRawByDefault(t *testing.T) {
 	spans := queryTextSpans()
 	want := make([]string, 0, len(spans))
 	for _, span := range spans {
-		want = append(want, span.Statement+span.Path)
+		if span.Elasticsearch != nil {
+			want = append(want, span.Elasticsearch.DBQueryText)
+		} else {
+			want = append(want, span.Statement+span.Path)
+		}
 	}
 	selected := map[attr.Name]struct{}{attr.DBQueryText: {}}
 
@@ -72,6 +78,7 @@ func TestDBQueryTextSanitized(t *testing.T) {
 		"SELECT [a] FROM t WHERE id = @p1",
 		"SELECT * FROM b WHERE type = ?",
 		"SET key ?",
+		`{"query":{"term":{"user":"?"}}}`,
 	}
 
 	assert.ElementsMatch(t, want, groupedQueryTexts(t, GroupSpansOptions{SanitizeDBQueryText: true}))
@@ -84,6 +91,7 @@ func TestLegacySQLQueryTextSanitization(t *testing.T) {
 		"SELECT [a] FROM t WHERE id = @p1",
 		"SELECT * FROM b WHERE type = ?",
 		"SET key 1",
+		`{"query":{"term":{"user":"alice"}}}`,
 	}
 	assert.ElementsMatch(t, want, groupedQueryTexts(t, GroupSpansOptions{SanitizeSQLQueryText: true}))
 }

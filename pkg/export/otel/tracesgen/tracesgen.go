@@ -175,7 +175,8 @@ func GroupSpansWithOptions(ctx context.Context, spans []request.Span, traceAttrs
 		}
 
 		sanitize := opts.SanitizeDBQueryText || (opts.SanitizeSQLQueryText &&
-			span.Type != request.EventTypeRedisClient && span.Type != request.EventTypeRedisServer)
+			(span.Type == request.EventTypeSQLClient || span.Type == request.EventTypeSQLServer ||
+				(span.Type == request.EventTypeHTTPClient && span.SubType == request.HTTPSubtypeSQLPP)))
 		selectedAttrs := traceAttributesSelectorInternal(span, traceAttrs, redactSet, sanitize, replacement)
 		samplerAttrs, responseErrorSelected := removeGenAIResponseErrorControl(selectedAttrs)
 
