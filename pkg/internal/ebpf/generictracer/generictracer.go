@@ -626,6 +626,126 @@ func (p *Tracer) UProbes() map[string]map[string][]*ebpfcommon.ProbeDesc {
 				Start:    p.bpfObjects.ObiUprobeTpcancel,
 			}},
 		},
+		"libmqic_r.so": {
+			"MQCONN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConn,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCONNX": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConnx,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQDISC": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqDisc,
+			}},
+			"MQOPEN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqOpen,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqOpen,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCLOSE": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqClose,
+			}},
+			"MQGET": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqGet,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqGet,
+				AllowUretprobeFallback: true,
+			}},
+			"MQPUT": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqPut,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqPut,
+				AllowUretprobeFallback: true,
+			}},
+		},
+		"libmqm_r.so": {
+			"MQCONN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConn,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCONNX": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConnx,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQDISC": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqDisc,
+			}},
+			"MQOPEN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqOpen,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqOpen,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCLOSE": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqClose,
+			}},
+			"MQGET": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqGet,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqGet,
+				AllowUretprobeFallback: true,
+			}},
+			"MQPUT": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqPut,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqPut,
+				AllowUretprobeFallback: true,
+			}},
+		},
+		"libmqm.so": {
+			"MQCONN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConn,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCONNX": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqConnx,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqConn,
+				AllowUretprobeFallback: true,
+			}},
+			"MQDISC": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqDisc,
+			}},
+			"MQOPEN": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqOpen,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqOpen,
+				AllowUretprobeFallback: true,
+			}},
+			"MQCLOSE": {{
+				Required: false,
+				Start:    p.bpfObjects.ObiUprobeIbmmqClose,
+			}},
+			"MQGET": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqGet,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqGet,
+				AllowUretprobeFallback: true,
+			}},
+			"MQPUT": {{
+				Required:               false,
+				Start:                  p.bpfObjects.ObiUprobeIbmmqPut,
+				End:                    p.bpfObjects.ObiUretprobeIbmmqPut,
+				AllowUretprobeFallback: true,
+			}},
+		},
 		"libssl.so": {
 			"SSL_read": {{
 				Required: false,

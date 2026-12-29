@@ -40,7 +40,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 )
 
-//go:generate $BPF2GO -cc $BPF_CLANG -cflags $BPF_CFLAGS -target $BPF_TARGETS -type protocol_type -type event_type -type http_request_trace_t -type sql_request_trace_t -type tuxedo_request_trace_t -type http_info_t -type connection_info_t -type http2_grpc_request_t -type tcp_req_t -type kafka_client_req_t -type kafka_go_req_t -type redis_client_req_t -type tcp_large_buffer_t -type otel_span_t -type channel_link_trace_t -type go_auto_span_t -type mongo_go_client_req_t -type dns_req_t -type node_span_event_t -type process_event_t -type pid_namespace_mode -type valid_pids_size -type ringbuf_write_stats_t -type ringbuf_id -type sampler_t -type exception_event_header_t -type exception_runtime -type exception_owner -type pid_info_t -type python_exception_payload_t -type python_exception_flags -type python_exception_link_t -type python_exception_message_t -type python_exception_frame_t -type python_exception_arg_kind -type python_exception_relation Bpf ../../../bpf/common/common.c -- -I../../../bpf
+//go:generate $BPF2GO -cc $BPF_CLANG -cflags $BPF_CFLAGS -target $BPF_TARGETS -type protocol_type -type event_type -type http_request_trace_t -type sql_request_trace_t -type tuxedo_request_trace_t -type ibmmq_request_trace_t -type http_info_t -type connection_info_t -type http2_grpc_request_t -type tcp_req_t -type kafka_client_req_t -type kafka_go_req_t -type redis_client_req_t -type tcp_large_buffer_t -type otel_span_t -type channel_link_trace_t -type go_auto_span_t -type mongo_go_client_req_t -type dns_req_t -type node_span_event_t -type process_event_t -type pid_namespace_mode -type valid_pids_size -type ringbuf_write_stats_t -type ringbuf_id -type sampler_t -type exception_event_header_t -type exception_runtime -type exception_owner -type pid_info_t -type python_exception_payload_t -type python_exception_flags -type python_exception_link_t -type python_exception_message_t -type python_exception_frame_t -type python_exception_arg_kind -type python_exception_relation Bpf ../../../bpf/common/common.c -- -I../../../bpf
 
 // HTTPRequestTrace contains information from an HTTP request as directly received from the
 // eBPF layer. This contains low-level C structures for accurate binary read from ring buffer.
@@ -48,6 +48,7 @@ type (
 	HTTPRequestTrace     BpfHttpRequestTraceT
 	SQLRequestTrace      BpfSqlRequestTraceT
 	TuxedoRequestTrace   BpfTuxedoRequestTraceT
+	IBMMQRequestTrace    BpfIbmmqRequestTraceT
 	BPFHTTPInfo          BpfHttpInfoT
 	BPFConnInfo          BpfConnectionInfoT
 	TCPRequestInfo       BpfTcpReqT
@@ -110,6 +111,8 @@ const (
 	EventTypeProcessExec           = uint8(BpfEventTypeK_eventTypeProcessExec)   // A forked process ran exec
 	EventTypeTuxedoClient          = uint8(BpfEventTypeK_eventTypeTuxedoClient)  // Tuxedo ATMI client call
 	EventTypeTuxedoServer          = uint8(BpfEventTypeK_eventTypeTuxedoServer)  // Tuxedo ATMI service invocation
+	EventTypeIBMMQProducer         = uint8(BpfEventTypeK_eventTypeIbmmqProducer) // IBM MQ MQI MQPUT call
+	EventTypeIBMMQConsumer         = uint8(BpfEventTypeK_eventTypeIbmmqConsumer) // IBM MQ MQI MQGET call
 )
 
 // Kernel-side classification. These alias the bpf2go-generated constants
@@ -162,6 +165,12 @@ type ProbeDesc struct {
 
 	// Optional offset to the start of the symbol
 	StartOffset uint64
+
+	// AllowUretprobeFallback permits attaching End as a kernel uretprobe at
+	// StartOffset when disassembly finds no RET instructions (e.g. C library
+	// tail-call trampolines such as IBM MQ libmqic_r.so). Never enable for Go
+	// probes, where kernel uretprobes break goroutine stack copying.
+	AllowUretprobeFallback bool
 
 	// Optional list of the offsets of every RET instruction in the symbol
 	ReturnOffsets []uint64
@@ -683,6 +692,9 @@ func ReadBPFTraceAsSpan(parseCtx *EBPFParseContext, cfg *config.EBPFTracer, reco
 	case EventTypeTuxedoClient, EventTypeTuxedoServer:
 		span, ignore, err := ReadTuxedoRequestTraceAsSpan(record)
 		return finalizeParsedSpan(parseCtx, span, ignore, err)
+	case EventTypeIBMMQProducer, EventTypeIBMMQConsumer:
+		span, ignore, err := ReadIBMMQRequestTraceAsSpan(record)
+		return finalizeParsedSpan(parseCtx, span, ignore, err)
 	case EventTypeKHTTP:
 		span, ignore, err := ReadHTTPInfoIntoSpan(parseCtx, record, filter)
 		return finalizeParsedSpan(parseCtx, span, ignore, err)
@@ -784,6 +796,15 @@ func ReadTuxedoRequestTraceAsSpan(record *ringbuf.Record) (request.Span, bool, e
 	return TuxedoRequestTraceToSpan(event), false, nil
 }
 
+func ReadIBMMQRequestTraceAsSpan(record *ringbuf.Record) (request.Span, bool, error) {
+	event, err := ReinterpretCast[IBMMQRequestTrace](record.RawSample)
+	if err != nil {
+		return request.Span{}, true, err
+	}
+
+	return IBMMQRequestTraceToSpan(event), false, nil
+}
+
 type KernelLockdown uint8
 
 const (
@@ -862,6 +883,7 @@ func FixupSpec(spec *ebpf.CollectionSpec, overrideKernelVersion bool) {
 			"obi_uprobe_writeSubset_returns",
 			"obi_protocol_http2_grpc_handle_start_frame_server",
 			"obi_protocol_http2_grpc_handle_start_frame_server_finalize",
+			"obi_uretprobe_ibmmq_get",
 		} {
 			if legacy, ok := spec.Programs[name+"_legacy"]; ok {
 				spec.Programs[name] = legacy
@@ -918,6 +940,7 @@ func FixupSpec(spec *ebpf.CollectionSpec, overrideKernelVersion bool) {
 		"obi_protocol_http2_grpc_handle_start_frame_server_finalize_legacy",
 		"obi_protocol_http2_grpc_handle_start_frame_server_huffman_legacy",
 		"obi_protocol_http2_grpc_handle_start_frame_server_huffscan_legacy",
+		"obi_uretprobe_ibmmq_get_legacy",
 	} {
 		if _, ok := spec.Programs[name]; ok {
 			spec.Programs[name] = dummy

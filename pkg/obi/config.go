@@ -286,6 +286,7 @@ var DefaultConfig = Config{
 			instrumentations.InstrumentationSunRPC,
 			instrumentations.InstrumentationAerospike,
 			instrumentations.InstrumentationTuxedo,
+			instrumentations.InstrumentationIBMMQ,
 			// no traces for DNS and GPU by default
 		},
 	},

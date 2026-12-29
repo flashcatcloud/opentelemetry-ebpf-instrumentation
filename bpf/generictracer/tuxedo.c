@@ -172,9 +172,11 @@ int GUARDED_PROG(obi_uretprobe_tuxedo_runserver, struct pt_regs *, ctx) {
     return finish_tuxedo_server(0);
 }
 
+enum { k_tuxedo_tpsuccess = 2 };
+
 SEC("uprobe/libtux.so:tpreturn")
 int GUARDED_PROG(obi_uprobe_tpreturn, struct pt_regs *, ctx) {
-    return finish_tuxedo_server((s32)PT_REGS_PARM1(ctx) != 0);
+    return finish_tuxedo_server((s32)PT_REGS_PARM1(ctx) != k_tuxedo_tpsuccess);
 }
 
 SEC("uprobe/libtux.so:tpforward")
@@ -194,7 +196,7 @@ int GUARDED_PROG(obi_uretprobe_tpcall, struct pt_regs *, ctx) {
     if (!invocation) {
         return 0;
     }
-    emit_tuxedo_call(invocation, (s64)PT_REGS_RC(ctx) < 0, 0);
+    emit_tuxedo_call(invocation, (s32)PT_REGS_RC(ctx) < 0, 0);
     bpf_map_delete_elem(&tuxedo_invocations, &id);
     return 0;
 }
@@ -253,7 +255,7 @@ int GUARDED_PROG(obi_uretprobe_tpgetrply, struct pt_regs *, ctx) {
     };
     tuxedo_invocation_t *invocation = bpf_map_lookup_elem(&tuxedo_pending_calls, &key);
     if (invocation) {
-        emit_tuxedo_call(invocation, (s64)PT_REGS_RC(ctx) < 0, 1);
+        emit_tuxedo_call(invocation, (s32)PT_REGS_RC(ctx) < 0, 1);
         bpf_map_delete_elem(&tuxedo_pending_calls, &key);
     }
     bpf_map_delete_elem(&tuxedo_reply_descriptors, &id);

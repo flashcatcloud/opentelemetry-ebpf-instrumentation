@@ -5,13 +5,20 @@ package ebpfcommon // import "go.opentelemetry.io/obi/pkg/ebpf/common"
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/hex"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 	"unsafe"
+
+	"github.com/hashicorp/golang-lru/v2/expirable"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/app/request"
@@ -468,4 +475,194 @@ func TuxedoRequestTraceToSpan(trace *TuxedoRequestTrace) request.Span {
 			Namespace: trace.Pid.Ns,
 		},
 	}
+}
+
+type ibmmqEnvCacheKey struct {
+	hostPID uint32
+	ns      uint32
+}
+
+type ibmmqEnvInfo struct {
+	channel string
+	host    string
+	port    int
+}
+
+var ibmmqEnvCache = expirable.NewLRU[ibmmqEnvCacheKey, ibmmqEnvInfo](4096, nil, 5*time.Minute)
+
+func IBMMQRequestTraceToSpan(trace *IBMMQRequestTrace) request.Span {
+	method := request.MessagingPublish
+	if trace.Type == EventTypeIBMMQConsumer {
+		method = request.MessagingProcess
+	}
+
+	rawQueue := strings.TrimSpace(cstr(trace.Queue[:]))
+	qmgr := strings.TrimSpace(cstr(trace.Qmgr[:]))
+	channel := strings.TrimSpace(cstr(trace.Channel[:]))
+	connName := strings.TrimSpace(cstr(trace.ConnName[:]))
+
+	queue, dstQMgr := normalizeIBMMQDestination(rawQueue)
+	if qmgr == "" {
+		qmgr = dstQMgr
+	}
+
+	host, port := parseIBMMQConnName(connName)
+	if (host == "" || channel == "") && trace.Pid.HostPid != 0 {
+		envInfo := lookupIBMMQServerEnv(trace.Pid.HostPid, trace.Pid.Ns)
+		if host == "" {
+			host, port = envInfo.host, envInfo.port
+		}
+		if channel == "" {
+			channel = envInfo.channel
+		}
+	}
+
+	msgID := formatIBMMQMessageID(trace.MsgId[:])
+	if qmgr == "" {
+		qmgr = extractIBMMQQMgrFromMsgID(trace.MsgId[:])
+	}
+
+	var msgInfo *request.MessagingInfo
+	if msgID != "" || qmgr != "" || channel != "" {
+		msgInfo = &request.MessagingInfo{
+			MessageID:    msgID,
+			QueueManager: qmgr,
+			Channel:      channel,
+		}
+	}
+
+	return request.Span{
+		Type:          request.EventTypeIBMMQClient,
+		Method:        method,
+		Path:          queue,
+		Host:          host,
+		HostPort:      port,
+		ContentLength: int64(trace.BodySize),
+		RequestStart:  int64(trace.StartMonotimeNs),
+		Start:         int64(trace.StartMonotimeNs),
+		End:           int64(trace.EndMonotimeNs),
+		Status:        int(trace.Status),
+		TraceID:       trace.Tp.TraceId,
+		SpanID:        trace.Tp.SpanId,
+		ParentSpanID:  trace.Tp.ParentId,
+		TraceFlags:    trace.Tp.Flags,
+		MessagingInfo: msgInfo,
+		Pid: request.PidInfo{
+			HostPID:   app.PID(trace.Pid.HostPid),
+			UserPID:   app.PID(trace.Pid.UserPid),
+			Namespace: trace.Pid.Ns,
+		},
+	}
+}
+
+func normalizeIBMMQDestination(raw string) (queue, qmgr string) {
+	if rest, ok := strings.CutPrefix(raw, "queue://"); ok {
+		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
+			qmgr = strings.TrimSpace(rest[:slash])
+			rest = rest[slash+1:]
+		}
+		return strings.TrimSpace(rest), qmgr
+	}
+	if rest, ok := strings.CutPrefix(raw, "topic://"); ok {
+		return strings.TrimSpace(rest), ""
+	}
+	return raw, ""
+}
+
+func parseIBMMQConnName(connName string) (host string, port int) {
+	connName = strings.TrimSpace(connName)
+	if connName == "" {
+		return "", 0
+	}
+	// Multi-endpoint connection names are comma-separated; take the primary endpoint.
+	if comma := strings.IndexByte(connName, ','); comma >= 0 {
+		connName = strings.TrimSpace(connName[:comma])
+	}
+	if lparen := strings.IndexByte(connName, '('); lparen >= 0 {
+		host = strings.TrimSpace(connName[:lparen])
+		rest := connName[lparen+1:]
+		if rparen := strings.IndexByte(rest, ')'); rparen >= 0 {
+			rest = rest[:rparen]
+		}
+		port, _ = strconv.Atoi(strings.TrimSpace(rest))
+	} else if h, p, err := net.SplitHostPort(connName); err == nil {
+		host = h
+		port, _ = strconv.Atoi(p)
+	} else {
+		host = connName
+	}
+	if host != "" && port == 0 {
+		port = 1414
+	}
+	return host, port
+}
+
+func parseMQServerEnv(val string) ibmmqEnvInfo {
+	// Format: ChannelName/TransportType/ConnectionName (e.g. DEV.APP.SVRCONN/TCP/127.0.0.1(1414))
+	parts := strings.SplitN(strings.TrimSpace(val), "/", 3)
+	if len(parts) < 3 {
+		return ibmmqEnvInfo{}
+	}
+	host, port := parseIBMMQConnName(parts[2])
+	return ibmmqEnvInfo{
+		channel: strings.TrimSpace(parts[0]),
+		host:    host,
+		port:    port,
+	}
+}
+
+const ibmmqMaxEnvironBytes = 256 * 1024
+
+func lookupIBMMQServerEnv(hostPID, ns uint32) ibmmqEnvInfo {
+	key := ibmmqEnvCacheKey{hostPID: hostPID, ns: ns}
+	if cached, ok := ibmmqEnvCache.Get(key); ok {
+		return cached
+	}
+	f, err := os.Open(fmt.Sprintf("/proc/%d/environ", hostPID))
+	if err != nil {
+		// Do not permanently negative-cache transient /proc read errors.
+		return ibmmqEnvInfo{}
+	}
+	data, err := io.ReadAll(io.LimitReader(f, ibmmqMaxEnvironBytes))
+	_ = f.Close()
+	if err != nil {
+		return ibmmqEnvInfo{}
+	}
+	var info ibmmqEnvInfo
+	for entry := range bytes.SplitSeq(data, []byte{0}) {
+		if val, ok := bytes.CutPrefix(entry, []byte("MQSERVER=")); ok {
+			info = parseMQServerEnv(string(val))
+			break
+		}
+	}
+	ibmmqEnvCache.Add(key, info)
+	return info
+}
+
+func formatIBMMQMessageID(raw []byte) string {
+	allZero := true
+	for _, b := range raw {
+		if b != 0 {
+			allZero = false
+			break
+		}
+	}
+	if allZero {
+		return ""
+	}
+	return "ID:" + hex.EncodeToString(raw)
+}
+
+func extractIBMMQQMgrFromMsgID(raw []byte) string {
+	// IBM MQ generated MsgIds start with "AMQ " followed by up to 12 ASCII bytes of Queue Manager name.
+	if len(raw) < 16 || raw[0] != 'A' || raw[1] != 'M' || raw[2] != 'Q' || raw[3] != ' ' {
+		return ""
+	}
+	qm := strings.TrimSpace(string(raw[4:16]))
+	for i := 0; i < len(qm); i++ {
+		if qm[i] < 0x20 || qm[i] > 0x7e {
+			return ""
+		}
+	}
+	return qm
 }

@@ -274,6 +274,8 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 				return semconv.MessagingSystemKey.String("nats")
 			case EventTypeAMQPClient:
 				return semconv.MessagingSystemKey.String("amqp")
+			case EventTypeIBMMQClient:
+				return semconv.MessagingSystemKey.String("ibmmq")
 			}
 			if span.Type == EventTypeHTTPClient && span.SubType == HTTPSubtypeAWSSQS && span.AWS != nil {
 				return semconv.MessagingSystemAWSSQS
@@ -302,7 +304,7 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 			case span.Type == EventTypeKafkaClient || span.Type == EventTypeKafkaServer ||
 				span.Type == EventTypeMQTTClient || span.Type == EventTypeMQTTServer ||
 				span.Type == EventTypeNATSClient || span.Type == EventTypeNATSServer ||
-				span.Type == EventTypeAMQPClient:
+				span.Type == EventTypeAMQPClient || span.Type == EventTypeIBMMQClient:
 				return MessagingOperationName(span.Method)
 			default:
 				return MessagingOperationName("")
@@ -315,7 +317,7 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 			case EventTypeKafkaClient, EventTypeKafkaServer,
 				EventTypeMQTTClient, EventTypeMQTTServer,
 				EventTypeNATSClient, EventTypeNATSServer,
-				EventTypeAMQPClient:
+				EventTypeAMQPClient, EventTypeIBMMQClient:
 				opType = MessagingOperationTypeOf(span.Method)
 			}
 			if span.Type == EventTypeHTTPClient && span.SubType == HTTPSubtypeAWSSQS && span.AWS != nil {
@@ -759,7 +761,7 @@ func messagingDestination(span *Span) string {
 	case EventTypeKafkaClient, EventTypeKafkaServer,
 		EventTypeMQTTClient, EventTypeMQTTServer,
 		EventTypeNATSClient, EventTypeNATSServer,
-		EventTypeAMQPClient:
+		EventTypeAMQPClient, EventTypeIBMMQClient:
 		return span.Path
 	case EventTypeHTTPClient:
 		if span.AWS == nil {

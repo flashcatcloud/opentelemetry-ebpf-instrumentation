@@ -498,3 +498,56 @@ func TestStripPattern(t *testing.T) {
 		})
 	}
 }
+
+func TestIBMMQRequestTraceToSpan(t *testing.T) {
+	tr := IBMMQRequestTrace{
+		Type:            EventTypeIBMMQConsumer,
+		Status:          0,
+		BodySize:        271,
+		StartMonotimeNs: 1000,
+		EndMonotimeNs:   2500,
+	}
+	copy(tr.Queue[:], []byte("queue:///DEV.QUEUE.1   "))
+	copy(tr.ConnName[:], []byte("192.168.122.1(1414),192.168.122.2(1415)"))
+	copy(tr.Channel[:], []byte("DEV.APP.SVRCONN   "))
+	copy(tr.MsgId[:], []byte("AMQ QM1         \x2d\x86\x33\x6b\x03\x4e\x00\x40"))
+
+	span := IBMMQRequestTraceToSpan(&tr)
+	assert.Equal(t, request.EventTypeIBMMQClient, span.Type)
+	assert.Equal(t, request.MessagingProcess, span.Method)
+	assert.Equal(t, "DEV.QUEUE.1", span.Path)
+	assert.Equal(t, "192.168.122.1", span.Host)
+	assert.Equal(t, 1414, span.HostPort)
+	assert.Equal(t, int64(271), span.ContentLength)
+	assert.NotNil(t, span.MessagingInfo)
+	assert.Equal(t, "QM1", span.MessagingInfo.QueueManager)
+	assert.Equal(t, "DEV.APP.SVRCONN", span.MessagingInfo.Channel)
+	assert.Equal(t, "ID:414d5120514d312020202020202020202d86336b034e0040", span.MessagingInfo.MessageID)
+}
+
+func TestIBMMQHelpers(t *testing.T) {
+	q, qm := normalizeIBMMQDestination("queue://QM1/DEV.QUEUE.1")
+	assert.Equal(t, "DEV.QUEUE.1", q)
+	assert.Equal(t, "QM1", qm)
+
+	q, qm = normalizeIBMMQDestination("topic://ORDERS/NEW")
+	assert.Equal(t, "ORDERS/NEW", q)
+	assert.Equal(t, "", qm)
+
+	h, p := parseIBMMQConnName("mq.internal(2414)")
+	assert.Equal(t, "mq.internal", h)
+	assert.Equal(t, 2414, p)
+
+	h, p = parseIBMMQConnName("10.0.0.5")
+	assert.Equal(t, "10.0.0.5", h)
+	assert.Equal(t, 1414, p)
+
+	env := parseMQServerEnv("DEV.APP.SVRCONN/TCP/127.0.0.1(1414)")
+	assert.Equal(t, "DEV.APP.SVRCONN", env.channel)
+	assert.Equal(t, "127.0.0.1", env.host)
+	assert.Equal(t, 1414, env.port)
+
+	assert.Equal(t, "", formatIBMMQMessageID(make([]byte, 24)))
+	assert.Equal(t, "QM1", extractIBMMQQMgrFromMsgID([]byte("AMQ QM1         12345678")))
+	assert.Equal(t, "", extractIBMMQQMgrFromMsgID([]byte("XXXXQM1         12345678")))
+}

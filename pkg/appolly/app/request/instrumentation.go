@@ -44,6 +44,8 @@ func (t EventType) Instrumentation() (instrumentations.Instrumentation, bool) {
 		return instrumentations.InstrumentationAerospike, true
 	case EventTypeTuxedoClient, EventTypeTuxedoServer:
 		return instrumentations.InstrumentationTuxedo, true
+	case EventTypeIBMMQClient:
+		return instrumentations.InstrumentationIBMMQ, true
 	default:
 		return "", false
 	}

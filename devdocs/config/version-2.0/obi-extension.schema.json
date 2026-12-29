@@ -2106,6 +2106,17 @@
             },
             "filters": {}
           }
+        },
+        "ibmmq": {
+          "$ref": "#/$defs/InstrumentationProtocol",
+          "description": "IBM MQ native C MQI client instrumentation controls.\nIf omitted, IBM MQ defaults are used.\n",
+          "default": {
+            "enabled": {
+              "traces": true,
+              "metrics": true
+            },
+            "filters": {}
+          }
         }
       },
       "default": {
@@ -2181,6 +2192,13 @@
           "filters": {}
         },
         "tuxedo": {
+          "enabled": {
+            "traces": true,
+            "metrics": true
+          },
+          "filters": {}
+        },
+        "ibmmq": {
           "enabled": {
             "traces": true,
             "metrics": true

@@ -11,7 +11,7 @@ static __always_inline void enterprise_client_trace(tp_info_t *tp) {
 
     trace_key_t key = {};
     trace_key_from_pid_tid(&key);
-    tp_info_pid_t *parent = find_parent_process_trace(&key);
+    tp_info_pid_t *parent = find_parent_process_trace(&key, NULL);
     if (parent && parent->valid && valid_trace(parent->tp.trace_id) &&
         should_be_in_same_transaction(&parent->tp, tp)) {
         __builtin_memcpy(tp->trace_id, parent->tp.trace_id, sizeof(tp->trace_id));
@@ -29,7 +29,7 @@ static __always_inline void enterprise_server_trace(tp_info_t *tp, tp_info_pid_t
 
     trace_key_t key = {};
     trace_key_from_pid_tid(&key);
-    tp_info_pid_t *parent = find_parent_process_trace(&key);
+    tp_info_pid_t *parent = find_parent_process_trace(&key, NULL);
     if (parent && parent->valid && valid_trace(parent->tp.trace_id) &&
         should_be_in_same_transaction(&parent->tp, tp)) {
         __builtin_memcpy(previous, parent, sizeof(*previous));

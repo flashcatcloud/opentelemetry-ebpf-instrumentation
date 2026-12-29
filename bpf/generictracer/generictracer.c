@@ -9,6 +9,7 @@
 #include "java_tls.c"
 #include "jvm.c"
 #include "k_tracer.c"
+#include "ibmmq.c"
 #include "libssl.c"
 #include "nginx.c"
 #include "nodejs.c"

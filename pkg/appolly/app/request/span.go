@@ -79,6 +79,7 @@ const (
 	EventTypeAerospikeServer
 	EventTypeTuxedoClient
 	EventTypeTuxedoServer
+	EventTypeIBMMQClient
 )
 
 const (
@@ -189,6 +190,8 @@ func (t EventType) String() string {
 		return "TuxedoClient"
 	case EventTypeTuxedoServer:
 		return "TuxedoServer"
+	case EventTypeIBMMQClient:
+		return "IBMMQClient"
 	case EventTypeRedisServer:
 		return "RedisServer"
 	case EventTypeKafkaServer:
@@ -368,6 +371,9 @@ type MessagingInfo struct {
 	HasPartition     bool   `json:"hasPartition"`
 	ConsumerGroup    string `json:"consumerGroup"`
 	SubscriptionName string `json:"subscriptionName"`
+	MessageID        string `json:"messageId,omitempty"`
+	QueueManager     string `json:"queueManager,omitempty"`
+	Channel          string `json:"channel,omitempty"`
 }
 
 type GraphQL struct {
@@ -1792,7 +1798,7 @@ func spanAttributes(s *Span) SpanAttributes {
 			"statement":  s.Statement,
 			"query":      s.Path,
 		}
-	case EventTypeKafkaServer, EventTypeKafkaClient, EventTypeMQTTServer, EventTypeMQTTClient, EventTypeAMQPClient:
+	case EventTypeKafkaServer, EventTypeKafkaClient, EventTypeMQTTServer, EventTypeMQTTClient, EventTypeAMQPClient, EventTypeIBMMQClient:
 		attrs := SpanAttributes{
 			"serverAddr": SpanHost(s),
 			"serverPort": strconv.Itoa(s.HostPort),
@@ -2012,7 +2018,7 @@ func (s *Span) IsClientSpan() bool {
 	}
 
 	switch s.Type {
-	case EventTypeGRPCClient, EventTypeDNS, EventTypeHTTPClient, EventTypeRedisClient, EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient, EventTypeSunRPCClient, EventTypeSQLClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeAerospikeClient, EventTypeTuxedoClient:
+	case EventTypeGRPCClient, EventTypeDNS, EventTypeHTTPClient, EventTypeRedisClient, EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient, EventTypeSunRPCClient, EventTypeSQLClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeAerospikeClient, EventTypeTuxedoClient, EventTypeIBMMQClient:
 		return true
 	}
 
@@ -2035,7 +2041,7 @@ func SpanStatusCode(span *Span) string {
 		return HTTPSpanStatusCode(span)
 	case EventTypeGRPC, EventTypeGRPCClient:
 		return GrpcSpanStatusCode(span)
-	case EventTypeSQLClient, EventTypeSQLServer, EventTypeRedisClient, EventTypeRedisServer, EventTypeMongoClient, EventTypeDNS, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeMemcachedServer, EventTypeSunRPCClient, EventTypeSunRPCServer, EventTypeAerospikeClient, EventTypeAerospikeServer, EventTypeTuxedoClient, EventTypeTuxedoServer:
+	case EventTypeSQLClient, EventTypeSQLServer, EventTypeRedisClient, EventTypeRedisServer, EventTypeMongoClient, EventTypeDNS, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeMemcachedServer, EventTypeSunRPCClient, EventTypeSunRPCServer, EventTypeAerospikeClient, EventTypeAerospikeServer, EventTypeTuxedoClient, EventTypeTuxedoServer, EventTypeIBMMQClient:
 		if span.Status != 0 {
 			return StatusCodeError
 		}
@@ -2199,7 +2205,7 @@ func (s *Span) ServiceGraphKind() string {
 	case EventTypeKafkaClient, EventTypeKafkaServer,
 		EventTypeMQTTClient, EventTypeMQTTServer,
 		EventTypeNATSClient, EventTypeNATSServer,
-		EventTypeAMQPClient:
+		EventTypeAMQPClient, EventTypeIBMMQClient:
 		if kind, ok := MessagingSpanKind(s.Method); ok {
 			return spanKindString(kind)
 		}
@@ -2213,7 +2219,7 @@ func (s *Span) ServiceGraphConnectionType() string {
 	switch s.Type {
 	case EventTypeSQLClient, EventTypeRedisClient, EventTypeMongoClient, EventTypeCouchbaseClient, EventTypeMemcachedClient:
 		return "database"
-	case EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient:
+	case EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient, EventTypeIBMMQClient:
 		return "messaging_system"
 	case EventTypeHTTPClient:
 		if s.SubType == HTTPSubtypeAWSSQS || s.SubType == HTTPSubtypeAWSSNS {
@@ -2347,7 +2353,7 @@ func (s *Span) TraceName() string {
 		return dbSpanName(s.Method, cmp.Or(collection, s.DBNamespace), dbSystemNameForSpan(s))
 	case EventTypeRedisClient, EventTypeRedisServer, EventTypeMemcachedClient, EventTypeMemcachedServer:
 		return dbSpanName(s.Method, "", dbSystemNameForSpan(s))
-	case EventTypeKafkaClient, EventTypeKafkaServer, EventTypeMQTTClient, EventTypeMQTTServer, EventTypeNATSClient, EventTypeNATSServer, EventTypeAMQPClient:
+	case EventTypeKafkaClient, EventTypeKafkaServer, EventTypeMQTTClient, EventTypeMQTTServer, EventTypeNATSClient, EventTypeNATSServer, EventTypeAMQPClient, EventTypeIBMMQClient:
 		if s.Path == "" {
 			return s.Method
 		}

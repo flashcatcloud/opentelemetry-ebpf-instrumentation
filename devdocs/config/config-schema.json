@@ -2059,7 +2059,8 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo"
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -2545,7 +2546,8 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo"
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -3186,7 +3188,8 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo"
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -3206,7 +3209,8 @@
             "memcached",
             "sunrpc",
             "aerospike",
-            "tuxedo"
+            "tuxedo",
+            "ibmmq"
           ],
           "x-env-var": "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
         },

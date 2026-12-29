@@ -445,6 +445,14 @@ extensions:
           filters:
             traces: {}
             metrics: {}
+        # IBM MQ native C MQI client instrumentation.
+        ibmmq:
+          enabled:
+            traces: true
+            metrics: true
+          filters:
+            traces: {}
+            metrics: {}
 
       # runtimes controls injection of language-specific runtime instrumentation mechanisms.
       # These are independent from protocol instrumentation (HTTP, gRPC, etc.) and are used

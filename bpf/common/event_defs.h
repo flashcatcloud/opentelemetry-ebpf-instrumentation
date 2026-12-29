@@ -43,4 +43,6 @@ enum event_type : u8 {
     k_event_type_process_exec = 34,
     k_event_type_tuxedo_client = 35,
     k_event_type_tuxedo_server = 36,
+    k_event_type_ibmmq_producer = 37,
+    k_event_type_ibmmq_consumer = 38,
 };

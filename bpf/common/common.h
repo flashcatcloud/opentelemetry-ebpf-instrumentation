@@ -118,13 +118,40 @@ typedef struct tuxedo_request_trace {
     u8 async;
     u16 _pad;
     s32 status;
-    pid_info pid;
+    pid_info_t pid;
     u32 _pad1;
     u64 start_monotime_ns;
     u64 end_monotime_ns;
     tp_info_t tp;
     unsigned char service[k_tuxedo_service_max_len];
 } tuxedo_request_trace_t;
+
+enum {
+    k_ibmmq_queue_max_len = 48,
+    k_ibmmq_qmgr_max_len = 48,
+    k_ibmmq_channel_max_len = 20,
+    k_ibmmq_conn_name_max_len = 64,
+    k_ibmmq_msg_id_len = 24,
+};
+
+typedef struct ibmmq_request_trace {
+    u8 type; // Must be first
+    u8 _pad[3];
+    s32 status;
+    pid_info_t pid;
+    s32 reason;
+    s32 body_size;
+    u32 _pad1;
+    u64 start_monotime_ns;
+    u64 end_monotime_ns;
+    tp_info_t tp;
+    unsigned char queue[k_ibmmq_queue_max_len];
+    unsigned char qmgr[k_ibmmq_qmgr_max_len];
+    unsigned char channel[k_ibmmq_channel_max_len];
+    unsigned char conn_name[k_ibmmq_conn_name_max_len];
+    u8 msg_id[k_ibmmq_msg_id_len];
+    u32 _pad2;
+} ibmmq_request_trace_t;
 
 typedef struct kafka_client_req {
     u8 type; // Must be first

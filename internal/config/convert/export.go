@@ -194,6 +194,8 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 	}
 	tuxedo := protocols[protocolTuxedo]
 	tuxedoInstrumentation := schema.TuxedoInstrumentation(tuxedo)
+	ibmmq := protocols[protocolIBMMQ]
+	ibmmqInstrumentation := schema.IBMMQInstrumentation(ibmmq)
 
 	return schema.Instrumentation{
 		HTTP:      httpInstrumentation,
@@ -208,6 +210,7 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 		GPU:       gpuInstrumentation,
 		Aerospike: &aerospikeInstrumentation,
 		Tuxedo:    &tuxedoInstrumentation,
+		IBMMQ:     &ibmmqInstrumentation,
 	}
 }
 

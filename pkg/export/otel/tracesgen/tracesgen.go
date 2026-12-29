@@ -572,7 +572,8 @@ func acceptSpan(is instrumentations.InstrumentationSelection, span *request.Span
 var (
 	messagingSystemMQTT = attribute.String(string(attr.MessagingSystem), "mqtt")
 	messagingSystemNATS = attribute.String(string(attr.MessagingSystem), "nats")
-	messagingSystemAMQP = attribute.String(string(attr.MessagingSystem), "amqp")
+	messagingSystemAMQP  = attribute.String(string(attr.MessagingSystem), "amqp")
+	messagingSystemIBMMQ = attribute.String(string(attr.MessagingSystem), "ibmmq")
 	spanMetricsSkip     = attribute.Bool(string(attr.SkipSpanMetrics), true)
 )
 
@@ -1801,6 +1802,25 @@ func traceAttributesSelectorInternal(span *request.Span, optionalAttrs map[attr.
 		attrs = append(attrs, messagingOperationAttrs(span.Method)...)
 
 		attrs = appendPeerService(attrs, span, optionalAttrs)
+	case request.EventTypeIBMMQClient:
+		attrs = []attribute.KeyValue{
+			messagingSystemIBMMQ,
+		}
+		attrs = appendIfSet(attrs, semconv.MessagingDestinationName, span.Path)
+		attrs = appendIfSet(attrs, request.ServerAddr, request.HostAsServer(span))
+		if span.HostPort > 0 {
+			attrs = append(attrs, request.ServerPort(span.HostPort))
+		}
+		if span.ContentLength > 0 {
+			attrs = append(attrs, semconv.MessagingMessageBodySize(int(span.ContentLength)))
+		}
+		if span.MessagingInfo != nil {
+			attrs = appendIfSet(attrs, semconv.MessagingMessageID, span.MessagingInfo.MessageID)
+			attrs = appendIfSet(attrs, attribute.Key("messaging.ibmmq.queue_manager").String, span.MessagingInfo.QueueManager)
+			attrs = appendIfSet(attrs, attribute.Key("messaging.ibmmq.channel").String, span.MessagingInfo.Channel)
+		}
+		attrs = append(attrs, messagingOperationAttrs(span.Method)...)
+		attrs = appendPeerService(attrs, span, optionalAttrs)
 	case request.EventTypeSunRPCServer, request.EventTypeSunRPCClient:
 		// https://opentelemetry.io/docs/specs/semconv/registry/attributes/onc-rpc/
 		attrs = []attribute.KeyValue{
@@ -1988,7 +2008,7 @@ func networkPeerAttributes(span *request.Span, optionalAttrs map[attr.Name]struc
 		request.EventTypeMemcachedClient, request.EventTypeAerospikeClient,
 		request.EventTypeSunRPCClient, request.EventTypeKafkaClient,
 		request.EventTypeMQTTClient, request.EventTypeNATSClient,
-		request.EventTypeAMQPClient:
+		request.EventTypeAMQPClient, request.EventTypeIBMMQClient:
 		addr, port = span.Host, span.HostPort
 	default:
 		return nil
@@ -2098,7 +2118,7 @@ func spanKind(span *request.Span) trace2.SpanKind {
 	case request.EventTypeKafkaClient, request.EventTypeKafkaServer,
 		request.EventTypeMQTTClient, request.EventTypeMQTTServer,
 		request.EventTypeNATSClient, request.EventTypeNATSServer,
-		request.EventTypeAMQPClient:
+		request.EventTypeAMQPClient, request.EventTypeIBMMQClient:
 		if kind, ok := request.MessagingSpanKind(span.Method); ok {
 			return kind
 		}

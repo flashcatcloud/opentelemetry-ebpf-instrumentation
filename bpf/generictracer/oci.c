@@ -157,7 +157,7 @@ int GUARDED_PROG(obi_uretprobe_oci_server_attach, struct pt_regs *, ctx) {
     if (!invocation) {
         return 0;
     }
-    if ((s64)PT_REGS_RC(ctx) >= 0 && invocation->server) {
+    if ((s32)PT_REGS_RC(ctx) >= 0 && invocation->server) {
         const oci_handle_key_t key = oci_handle_key(invocation->server);
         bpf_map_update_elem(&oci_server_connections, &key, invocation->connect, BPF_ANY);
     }
@@ -255,7 +255,7 @@ int GUARDED_PROG(obi_uretprobe_oci_stmt_prepare2, struct pt_regs *, ctx) {
         return 0;
     }
 
-    if ((s64)PT_REGS_RC(ctx) >= 0) {
+    if ((s32)PT_REGS_RC(ctx) >= 0) {
         u64 statement = 0;
         bpf_probe_read_user(&statement, sizeof(statement), (const void *)invocation->statement_out);
         store_oci_statement(statement, &invocation->text);
@@ -311,7 +311,7 @@ int GUARDED_PROG(obi_uretprobe_oci_stmt_execute, struct pt_regs *, ctx) {
         __builtin_memset(event, 0, sizeof(*event));
         event->type = k_event_type_sql_client;
         event->sub_type = k_db_oracle;
-        event->status = (s64)PT_REGS_RC(ctx) < 0;
+        event->status = (s32)PT_REGS_RC(ctx) < 0;
         event->start_monotime_ns = invocation->start_monotime_ns;
         event->end_monotime_ns = bpf_ktime_get_ns();
         event->tp = invocation->tp;

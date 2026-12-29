@@ -1292,6 +1292,12 @@ func instrumentationWithDefaults(instrumentation schema.Instrumentation) schema.
 		}
 		instrumentation.Tuxedo = &tuxedo
 	}
+	if instrumentation.IBMMQ == nil {
+		ibmmq := schema.IBMMQInstrumentation{
+			Enabled: schema.ProtocolEnablement{Traces: true, Metrics: true},
+		}
+		instrumentation.IBMMQ = &ibmmq
+	}
 	return instrumentation
 }
 
@@ -2566,7 +2572,8 @@ func completeRequiredInstrumentation(instrumentation schema.Instrumentation) boo
 func completeInstrumentation(instrumentation schema.Instrumentation) bool {
 	return completeRequiredInstrumentation(instrumentation) &&
 		instrumentation.Aerospike != nil &&
-		instrumentation.Tuxedo != nil
+		instrumentation.Tuxedo != nil &&
+		instrumentation.IBMMQ != nil
 }
 
 func completePolicy(policy schema.CapturePolicy) bool {
@@ -2708,6 +2715,11 @@ func protocolEnablement(instrumentation schema.Instrumentation, name protocolNam
 			return instrumentation.Tuxedo.Enabled, true
 		}
 		return schema.ProtocolEnablement{}, false
+	case protocolIBMMQ:
+		if instrumentation.IBMMQ != nil {
+			return instrumentation.IBMMQ.Enabled, true
+		}
+		return schema.ProtocolEnablement{}, false
 	default:
 		return schema.ProtocolEnablement{}, false
 	}
@@ -2741,6 +2753,11 @@ func protocolFilters(instrumentation schema.Instrumentation, name protocolName) 
 	case protocolTuxedo:
 		if instrumentation.Tuxedo != nil {
 			return instrumentation.Tuxedo.Filters
+		}
+		return schema.SignalFilters{}
+	case protocolIBMMQ:
+		if instrumentation.IBMMQ != nil {
+			return instrumentation.IBMMQ.Filters
 		}
 		return schema.SignalFilters{}
 	default:

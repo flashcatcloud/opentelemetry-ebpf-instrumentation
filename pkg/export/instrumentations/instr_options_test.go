@@ -74,6 +74,11 @@ func TestInstrumentationSelection(t *testing.T) {
 	is = NewInstrumentationSelection([]Instrumentation{InstrumentationTuxedo})
 	assert.True(t, is.TuxedoEnabled())
 	assert.False(t, is.SunRPCEnabled())
+
+	is = NewInstrumentationSelection([]Instrumentation{InstrumentationIBMMQ})
+	assert.True(t, is.IBMMQEnabled())
+	assert.True(t, is.MQEnabled())
+	assert.False(t, is.TuxedoEnabled())
 }
 
 func TestInstrumentationSelection_All(t *testing.T) {
@@ -96,6 +101,7 @@ func TestInstrumentationSelection_All(t *testing.T) {
 	assert.True(t, is.DNSEnabled())
 	assert.True(t, is.GenAIEnabled())
 	assert.True(t, is.TuxedoEnabled())
+	assert.True(t, is.IBMMQEnabled())
 }
 
 func TestInstrumentationSelection_None(t *testing.T) {
@@ -113,4 +119,5 @@ func TestInstrumentationSelection_None(t *testing.T) {
 	assert.False(t, is.MQEnabled())
 	assert.False(t, is.SunRPCEnabled())
 	assert.False(t, is.TuxedoEnabled())
+	assert.False(t, is.IBMMQEnabled())
 }

@@ -19,6 +19,7 @@ const (
 	protocolGPU       protocolName = "gpu"
 	protocolAerospike protocolName = "aerospike"
 	protocolTuxedo    protocolName = "tuxedo"
+	protocolIBMMQ     protocolName = "ibmmq"
 )
 
 type protocolMapping struct {
@@ -46,6 +47,7 @@ var runtimeInstrumentations = []instrumentations.Instrumentation{
 	instrumentations.InstrumentationSunRPC,
 	instrumentations.InstrumentationAerospike,
 	instrumentations.InstrumentationTuxedo,
+	instrumentations.InstrumentationIBMMQ,
 }
 
 var protocolMappings = []protocolMapping{
@@ -60,4 +62,5 @@ var protocolMappings = []protocolMapping{
 	{name: protocolGPU, instr: instrumentations.InstrumentationGPU, appMetrics: true, metricWildcard: true},
 	{name: protocolAerospike, instr: instrumentations.InstrumentationAerospike, appMetrics: true, metricWildcard: true},
 	{name: protocolTuxedo, instr: instrumentations.InstrumentationTuxedo, appMetrics: true, metricWildcard: true},
+	{name: protocolIBMMQ, instr: instrumentations.InstrumentationIBMMQ, appMetrics: true, metricWildcard: true},
 }
