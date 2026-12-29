@@ -2058,7 +2058,9 @@
               "nats",
               "redis",
               "sql",
-              "sunrpc"
+              "sunrpc",
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -2543,7 +2545,9 @@
               "nats",
               "redis",
               "sql",
-              "sunrpc"
+              "sunrpc",
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -3183,7 +3187,9 @@
               "nats",
               "redis",
               "sql",
-              "sunrpc"
+              "sunrpc",
+              "tuxedo",
+              "ibmmq"
             ]
           },
           "type": "array",
@@ -3202,7 +3208,9 @@
             "couchbase",
             "memcached",
             "sunrpc",
-            "aerospike"
+            "aerospike",
+            "tuxedo",
+            "ibmmq"
           ],
           "x-env-var": "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
         },

@@ -1123,17 +1123,28 @@ func (i *instrumenter) uprobe(
 	}
 
 	if probe.End != nil {
+		var (
+			up  io.Closer
+			err error
+		)
 		if len(probe.ReturnOffsets) == 0 {
-			if i.metrics != nil {
-				i.metrics.InstrumentationError(i.processName, imetrics.InstrumentationErrorAttachingUprobe)
+			if !probe.AllowUretprobeFallback || probe.StartOffset == 0 {
+				if i.metrics != nil {
+					i.metrics.InstrumentationError(i.processName, imetrics.InstrumentationErrorAttachingUprobe)
+				}
+				return closers, errors.New("setting uretprobe (attaching to offset): missing return offsets")
 			}
-			return closers, errors.New("setting uretprobe (attaching to offset): missing return offsets")
+			// Fallback to kernel uretprobe only when explicitly opted-in for C tail-call trampolines (e.g., IBM MQ libmqic_r.so).
+			up, err = uprobe.Attach(exe, exePath, probe.End, uprobe.Options{
+				Addresses: []uint64{probe.StartOffset},
+				Return:    true,
+			})
+		} else {
+			// every RET instruction of the function shares one attachment
+			up, err = uprobe.Attach(exe, exePath, probe.End, uprobe.Options{
+				Addresses: probe.ReturnOffsets,
+			})
 		}
-
-		// every RET instruction of the function shares one attachment
-		up, err := uprobe.Attach(exe, exePath, probe.End, uprobe.Options{
-			Addresses: probe.ReturnOffsets,
-		})
 		if err != nil {
 			if i.metrics != nil {
 				i.metrics.InstrumentationError(i.processName, imetrics.InstrumentationErrorAttachingUprobe)

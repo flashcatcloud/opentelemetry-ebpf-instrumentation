@@ -23,6 +23,8 @@ const (
 	InstrumentationMemcached Instrumentation = "memcached"
 	InstrumentationSunRPC    Instrumentation = "sunrpc"
 	InstrumentationAerospike Instrumentation = "aerospike"
+	InstrumentationTuxedo    Instrumentation = "tuxedo"
+	InstrumentationIBMMQ     Instrumentation = "ibmmq"
 	// Traces export selectively enables only some instrumentations by
 	// default. If you add a new instrumentation type, make sure you
 	// update the TracesConfig accordingly. Metrics do ALL == "*".
@@ -48,6 +50,8 @@ const (
 	flagMemcached
 	flagSunRPC
 	flagAerospike
+	flagTuxedo
+	flagIBMMQ
 )
 
 func instrumentationToFlag(str Instrumentation) InstrumentationSelection {
@@ -86,6 +90,10 @@ func instrumentationToFlag(str Instrumentation) InstrumentationSelection {
 		return flagSunRPC
 	case InstrumentationAerospike:
 		return flagAerospike
+	case InstrumentationTuxedo:
+		return flagTuxedo
+	case InstrumentationIBMMQ:
+		return flagIBMMQ
 	}
 	return 0
 }
@@ -146,7 +154,7 @@ func (s InstrumentationSelection) AMQPEnabled() bool {
 }
 
 func (s InstrumentationSelection) MQEnabled() bool {
-	return s.KafkaEnabled() || s.MQTTEnabled() || s.NATSEnabled() || s.AMQPEnabled()
+	return s.KafkaEnabled() || s.MQTTEnabled() || s.NATSEnabled() || s.AMQPEnabled() || s.IBMMQEnabled()
 }
 
 func (s InstrumentationSelection) GPUEnabled() bool {
@@ -179,4 +187,12 @@ func (s InstrumentationSelection) SunRPCEnabled() bool {
 
 func (s InstrumentationSelection) AerospikeEnabled() bool {
 	return s&flagAerospike != 0
+}
+
+func (s InstrumentationSelection) TuxedoEnabled() bool {
+	return s&flagTuxedo != 0
+}
+
+func (s InstrumentationSelection) IBMMQEnabled() bool {
+	return s&flagIBMMQ != 0
 }
