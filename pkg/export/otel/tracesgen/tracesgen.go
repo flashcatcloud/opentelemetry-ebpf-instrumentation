@@ -570,11 +570,11 @@ func acceptSpan(is instrumentations.InstrumentationSelection, span *request.Span
 }
 
 var (
-	messagingSystemMQTT = attribute.String(string(attr.MessagingSystem), "mqtt")
-	messagingSystemNATS = attribute.String(string(attr.MessagingSystem), "nats")
+	messagingSystemMQTT  = attribute.String(string(attr.MessagingSystem), "mqtt")
+	messagingSystemNATS  = attribute.String(string(attr.MessagingSystem), "nats")
 	messagingSystemAMQP  = attribute.String(string(attr.MessagingSystem), "amqp")
 	messagingSystemIBMMQ = attribute.String(string(attr.MessagingSystem), "ibmmq")
-	spanMetricsSkip     = attribute.Bool(string(attr.SkipSpanMetrics), true)
+	spanMetricsSkip      = attribute.Bool(string(attr.SkipSpanMetrics), true)
 )
 
 // mcpAttributes returns MCP span attributes following the OTEL MCP semantic conventions.

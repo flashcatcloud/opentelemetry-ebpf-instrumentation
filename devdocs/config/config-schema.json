@@ -2051,6 +2051,7 @@
               "gpu",
               "grpc",
               "http",
+              "ibmmq",
               "kafka",
               "memcached",
               "mongo",
@@ -2059,8 +2060,7 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo",
-              "ibmmq"
+              "tuxedo"
             ]
           },
           "type": "array",
@@ -2538,6 +2538,7 @@
               "gpu",
               "grpc",
               "http",
+              "ibmmq",
               "kafka",
               "memcached",
               "mongo",
@@ -2546,8 +2547,7 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo",
-              "ibmmq"
+              "tuxedo"
             ]
           },
           "type": "array",
@@ -3180,6 +3180,7 @@
               "gpu",
               "grpc",
               "http",
+              "ibmmq",
               "kafka",
               "memcached",
               "mongo",
@@ -3188,8 +3189,7 @@
               "redis",
               "sql",
               "sunrpc",
-              "tuxedo",
-              "ibmmq"
+              "tuxedo"
             ]
           },
           "type": "array",

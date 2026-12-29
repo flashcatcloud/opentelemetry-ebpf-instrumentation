@@ -313,6 +313,28 @@ extensions:
                             http.request.method:
                                 not_match: OPTIONS
                     buffer_size: 0
+                tuxedo:
+                    enabled:
+                        traces: true
+                        metrics: true
+                    filters:
+                        traces:
+                            http.request.method:
+                                not_match: OPTIONS
+                        metrics:
+                            http.request.method:
+                                not_match: OPTIONS
+                ibmmq:
+                    enabled:
+                        traces: true
+                        metrics: true
+                    filters:
+                        traces:
+                            http.request.method:
+                                not_match: OPTIONS
+                        metrics:
+                            http.request.method:
+                                not_match: OPTIONS
             runtimes:
                 go:
                     enabled: true

@@ -7,6 +7,7 @@
 #include <bpfcore/bpf_helpers.h>
 #include <bpfcore/bpf_tracing.h>
 
+#include <common/barrier.h>
 #include <common/common.h>
 #include <common/map_sizing.h>
 #include <common/pin_internal.h>
@@ -325,7 +326,7 @@ ibmmq_read_qmgr(unsigned char dst[k_ibmmq_qmgr_max_len], const void *qmgr_ptr) {
 
 static __always_inline void ibmmq_read_extra_args(
     struct pt_regs *ctx, u64 *arg7, u64 *arg8, u64 *arg9) {
-#if defined(bpf_target_arm64)
+#ifdef bpf_target_arm64
     if (arg7) {
         *arg7 = ((PT_REGS_ARM64 *)ctx)->regs[6];
     }
@@ -405,6 +406,7 @@ int GUARDED_PROG(obi_uprobe_ibmmq_connx, struct pt_regs *, ctx) {
 
 SEC("uretprobe/libmqic_r.so:MQCONN")
 int GUARDED_PROG(obi_uretprobe_ibmmq_conn, struct pt_regs *, ctx) {
+    (void)ctx;
     const u64 id = bpf_get_current_pid_tgid();
     ibmmq_conn_invocation_t *inv = bpf_map_lookup_elem(&ibmmq_conn_invocations, &id);
     if (!inv) {
@@ -468,6 +470,7 @@ int GUARDED_PROG(obi_uprobe_ibmmq_open, struct pt_regs *, ctx) {
 
 SEC("uretprobe/libmqic_r.so:MQOPEN")
 int GUARDED_PROG(obi_uretprobe_ibmmq_open, struct pt_regs *, ctx) {
+    (void)ctx;
     const u64 id = bpf_get_current_pid_tgid();
     ibmmq_open_invocation_t *inv = bpf_map_lookup_elem(&ibmmq_open_invocations, &id);
     if (!inv) {
@@ -538,7 +541,7 @@ int GUARDED_PROG(obi_uprobe_ibmmq_get, struct pt_regs *, ctx) {
     return 0;
 }
 
-static __always_inline int ibmmq_handle_get_return(struct pt_regs *ctx, bool use_bpf_loop) {
+static __always_inline int ibmmq_handle_get_return(bool use_bpf_loop) {
     const u64 id = bpf_get_current_pid_tgid();
     ibmmq_get_invocation_t *inv = bpf_map_lookup_elem(&ibmmq_get_invocations, &id);
     if (!inv) {
@@ -628,12 +631,14 @@ static __always_inline int ibmmq_handle_get_return(struct pt_regs *ctx, bool use
 
 SEC("uretprobe/libmqic_r.so:MQGET")
 int GUARDED_PROG(obi_uretprobe_ibmmq_get, struct pt_regs *, ctx) {
-    return ibmmq_handle_get_return(ctx, true);
+    (void)ctx;
+    return ibmmq_handle_get_return(true);
 }
 
 SEC("uretprobe/libmqic_r.so:MQGET")
 int GUARDED_PROG(obi_uretprobe_ibmmq_get_legacy, struct pt_regs *, ctx) {
-    return ibmmq_handle_get_return(ctx, false);
+    (void)ctx;
+    return ibmmq_handle_get_return(false);
 }
 
 SEC("uprobe/libmqic_r.so:MQPUT")
@@ -657,6 +662,7 @@ int GUARDED_PROG(obi_uprobe_ibmmq_put, struct pt_regs *, ctx) {
 
 SEC("uretprobe/libmqic_r.so:MQPUT")
 int GUARDED_PROG(obi_uretprobe_ibmmq_put, struct pt_regs *, ctx) {
+    (void)ctx;
     const u64 id = bpf_get_current_pid_tgid();
     ibmmq_put_invocation_t *inv = bpf_map_lookup_elem(&ibmmq_put_invocations, &id);
     if (!inv) {

@@ -532,7 +532,7 @@ func TestIBMMQHelpers(t *testing.T) {
 
 	q, qm = normalizeIBMMQDestination("topic://ORDERS/NEW")
 	assert.Equal(t, "ORDERS/NEW", q)
-	assert.Equal(t, "", qm)
+	assert.Empty(t, qm)
 
 	h, p := parseIBMMQConnName("mq.internal(2414)")
 	assert.Equal(t, "mq.internal", h)
@@ -547,7 +547,7 @@ func TestIBMMQHelpers(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", env.host)
 	assert.Equal(t, 1414, env.port)
 
-	assert.Equal(t, "", formatIBMMQMessageID(make([]byte, 24)))
+	assert.Empty(t, formatIBMMQMessageID(make([]byte, 24)))
 	assert.Equal(t, "QM1", extractIBMMQQMgrFromMsgID([]byte("AMQ QM1         12345678")))
-	assert.Equal(t, "", extractIBMMQQMgrFromMsgID([]byte("XXXXQM1         12345678")))
+	assert.Empty(t, extractIBMMQQMgrFromMsgID([]byte("XXXXQM1         12345678")))
 }

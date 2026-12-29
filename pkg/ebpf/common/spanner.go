@@ -410,7 +410,7 @@ func oracleConnectTarget(connect string) (string, int, string) {
 		return "", 0, ""
 	}
 
-	if target := strings.TrimPrefix(connect, "//"); target != connect {
+	if target, ok := strings.CutPrefix(connect, "//"); ok {
 		hostPort, service, _ := strings.Cut(target, "/")
 		host, port := splitOracleHostPort(hostPort)
 		return host, port, service
