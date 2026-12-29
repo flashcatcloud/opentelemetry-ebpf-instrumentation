@@ -169,6 +169,7 @@ int GUARDED_PROG(obi_uprobe_tuxedo_runserver, struct pt_regs *, ctx) {
 
 SEC("uretprobe/tuxedo-server:RUNSERVER")
 int GUARDED_PROG(obi_uretprobe_tuxedo_runserver, struct pt_regs *, ctx) {
+    (void)ctx;
     return finish_tuxedo_server(0);
 }
 
@@ -181,6 +182,7 @@ int GUARDED_PROG(obi_uprobe_tpreturn, struct pt_regs *, ctx) {
 
 SEC("uprobe/libtux.so:tpforward")
 int GUARDED_PROG(obi_uprobe_tpforward, struct pt_regs *, ctx) {
+    (void)ctx;
     return finish_tuxedo_server(0);
 }
 
