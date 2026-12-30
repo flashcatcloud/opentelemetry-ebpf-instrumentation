@@ -334,6 +334,7 @@ jobs:
   build-artifacts-and-sign:
     name: Build Release Artifacts
     needs: tests-passed
+    if: ${{ always() && needs.tests-passed.result == 'success' }}
     runs-on: ubuntu-26.04
     env:
       RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
@@ -500,6 +501,7 @@ jobs:
   release:
     name: Draft Release
     needs: build-artifacts-and-sign
+    if: ${{ always() && needs.build-artifacts-and-sign.result == 'success' }}
     runs-on: ubuntu-26.04
     permissions:
       contents: write # https://github.com/softprops/action-gh-release#permissions
