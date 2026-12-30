@@ -141,6 +141,7 @@ jobs:
 
   lint-darwin:
     name: Lint on macOS
+    if: github.repository == 'open-telemetry/opentelemetry-ebpf-instrumentation'
     needs: generate-bpf
     runs-on: macos-latest
     steps:
